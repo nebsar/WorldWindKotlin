@@ -8,6 +8,7 @@ import earth.worldwind.shape.annotation.processAnnotationText
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.RenderingHints
+import java.awt.geom.GeneralPath
 import java.awt.image.BufferedImage
 import kotlin.math.ceil
 import kotlin.math.max
@@ -105,10 +106,13 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
         probeG.dispose()
 
         val padding = 16
+        val pointerHeight = if (attributes.drawLeader) 12 else 0
+        val pointerWidth = 16
         val logicalW = max(1, maxLineWidth + padding * 2)
         val logicalH = max(1, textHeight + padding * 2)
+        val totalH = logicalH + pointerHeight
         val width = ceil(logicalW * density).toInt()
-        val height = ceil(logicalH * density).toInt()
+        val height = ceil(totalH * density).toInt()
 
         val image = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
         val g = image.createGraphics()
@@ -116,7 +120,30 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
 
-        // 1. Background box with rounded corners
+        // Build speech balloon path (rounded rect + bottom triangle pointer)
+        val path = GeneralPath()
+        val cr = attributes.cornerRadius.toDouble().coerceAtMost(logicalH / 2.0).coerceAtLeast(0.0)
+        
+        path.moveTo(cr, 0.0)
+        path.lineTo((logicalW - cr), 0.0)
+        path.quadTo(logicalW.toDouble(), 0.0, logicalW.toDouble(), cr)
+        path.lineTo(logicalW.toDouble(), (logicalH - cr))
+        path.quadTo(logicalW.toDouble(), logicalH.toDouble(), (logicalW - cr), logicalH.toDouble())
+
+        if (attributes.drawLeader) {
+            val cx = logicalW / 2.0
+            path.lineTo(cx + pointerWidth / 2.0, logicalH.toDouble())
+            path.lineTo(cx, totalH.toDouble())
+            path.lineTo(cx - pointerWidth / 2.0, logicalH.toDouble())
+        }
+
+        path.lineTo(cr, logicalH.toDouble())
+        path.quadTo(0.0, logicalH.toDouble(), 0.0, (logicalH - cr))
+        path.lineTo(0.0, cr)
+        path.quadTo(0.0, 0.0, cr, 0.0)
+        path.closePath()
+
+        // 1. Background fill
         val bgAlpha = (attributes.backgroundColor.alpha * attributes.backgroundOpacity).coerceIn(0f, 1f)
         g.color = Color(
             attributes.backgroundColor.red.coerceIn(0f, 1f),
@@ -124,8 +151,7 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
             attributes.backgroundColor.blue.coerceIn(0f, 1f),
             bgAlpha
         )
-        val arc = (attributes.cornerRadius.toInt() * 2)
-        g.fillRoundRect(0, 0, logicalW, logicalH, arc, arc)
+        g.fill(path)
 
         // 2. Border
         if (attributes.borderWidth > 0f) {
@@ -136,7 +162,7 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
                 attributes.borderColor.blue.coerceIn(0f, 1f),
                 attributes.borderColor.alpha.coerceIn(0f, 1f)
             )
-            g.drawRoundRect(0, 0, logicalW - 1, logicalH - 1, arc, arc)
+            g.draw(path)
         }
 
         // 3. Text
