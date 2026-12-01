@@ -42,7 +42,14 @@ import earth.worldwind.formats.gpkg.GpkgContentManager
 import earth.worldwind.ogc.wfs.WfsBulkFeatureSource
 import earth.worldwind.ogc.wfs.WfsTiledFeatureSource
 import earth.worldwind.layer.BulkFeatureLayer
+import earth.worldwind.layer.RenderableLayer
 import earth.worldwind.layer.TiledFeatureLayer
+import earth.worldwind.shape.annotation.GlobeAnnotation
+import earth.worldwind.shape.annotation.AnnotationTextType
+import earth.worldwind.geom.Position
+import earth.worldwind.geom.Angle
+import earth.worldwind.geom.Offset
+import earth.worldwind.render.Color
 import earth.worldwind.shape.Movable
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -107,6 +114,24 @@ fun main() {
                 addLayer(CoordinatesDisplayLayer())
                 addLayer(WorldMapLayer().apply { mapWidthDp = 300.0 })
                 addLayer(ViewControlsLayer())
+                addLayer(RenderableLayer("Annotations").apply {
+                    addRenderable(
+                        GlobeAnnotation(
+                            position = Position(Angle.fromDegrees(37.7749), Angle.fromDegrees(-122.4194), 0.0),
+                            text = "<b>San Francisco</b><br/>Population: ~874K"
+                        ).apply {
+                            attributes.textType = AnnotationTextType.HTML
+                            attributes.backgroundColor = Color(1f, 0.1f, 0.2f, 0.85f)
+                            attributes.backgroundOpacity = 0.85f
+                            attributes.borderColor = Color(0.0f, 0.0f, 255.0f, 1.0f)
+                            attributes.borderWidth = 5f
+                            attributes.cornerRadius = 0f
+                            attributes.textColor = Color(1f, 0f, 0f, 1f)
+                            attributes.drawLeader = true
+                            attributes.textOffset = Offset.center()
+                        }
+                    )
+                })
             }
             engine.globe.elevationModel.addCoverage(elevation)
             mainScope.launch {

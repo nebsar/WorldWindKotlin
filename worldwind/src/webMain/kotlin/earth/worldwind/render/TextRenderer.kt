@@ -3,6 +3,7 @@ package earth.worldwind.render
 import earth.worldwind.geom.Vec2
 import earth.worldwind.render.image.ImageTexture
 import earth.worldwind.shape.TextAttributes
+import earth.worldwind.shape.annotation.AnnotationAttributes
 import kotlinx.browser.document
 import org.w3c.dom.BOTTOM
 import org.w3c.dom.CanvasLineCap
@@ -29,6 +30,9 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
      */
     actual fun renderText(text: String?, attributes: TextAttributes): Texture? =
         if (text?.isNotEmpty() == true) ImageTexture(drawText(text, attributes)) else null
+
+    actual fun renderAnnotation(text: String?, attributes: AnnotationAttributes): Texture? =
+        renderText(text, attributes)
 
     /**
      * Creates a 2D Canvas for a specified text string while considering current TextRenderer state regarding outline

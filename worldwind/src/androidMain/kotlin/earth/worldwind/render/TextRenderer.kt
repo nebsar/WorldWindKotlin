@@ -2,11 +2,15 @@ package earth.worldwind.render
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import earth.worldwind.geom.Vec2
 import earth.worldwind.render.image.BitmapTexture
 import earth.worldwind.shape.TextAttributes
+import earth.worldwind.shape.annotation.AnnotationAttributes
+import earth.worldwind.shape.annotation.processAnnotationText
 import kotlin.math.ceil
 
 actual open class TextRenderer actual constructor(protected val rc: RenderContext) {
@@ -23,6 +27,12 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
      */
     actual fun renderText(text: String?, attributes: TextAttributes): Texture? =
         if (text?.isNotEmpty() == true) BitmapTexture(drawText(text, attributes)) else null
+
+    actual fun renderAnnotation(text: String?, attributes: AnnotationAttributes): Texture? {
+        val processed = processAnnotationText(text, attributes.textType)
+        if (processed.isNullOrEmpty() && attributes.imageSource == null && attributes.backgroundTextureSource == null) return null
+        return BitmapTexture(drawAnnotation(processed ?: "", attributes))
+    }
 
     /**
      * Creates a [Bitmap] for a specified text string while considering current TextRenderer state regarding outline
@@ -75,6 +85,63 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
         paint.style = Paint.Style.FILL
         paint.color = attributes.textColor.toColorInt()
         drawLines(lines, lineX, firstBaseline, lineHeight)
+        canvas.setBitmap(null)
+        return bitmap
+    }
+
+    protected open fun drawAnnotation(text: String, attributes: AnnotationAttributes): Bitmap {
+        paint.typeface = attributes.font.typeface
+        paint.textSize = attributes.font.size
+        val fm = paint.fontMetrics
+        val ascentPx = ceil(-fm.top)
+        val descentPx = ceil(fm.bottom)
+        val lineHeight = ascentPx + descentPx
+        val lines = text.split("\n")
+        val lineWidths = IntArray(lines.size)
+        var maxLineWidth = 0
+        for (i in lines.indices) {
+            paint.getTextBounds(lines[i], 0, lines[i].length, scratchBounds)
+            lineWidths[i] = scratchBounds.width()
+            maxLineWidth = maxLineWidth.coerceAtLeast(lineWidths[i])
+        }
+        val padding = 16
+        val width = maxLineWidth + padding * 2
+        val height = (lineHeight * lines.size).toInt() + padding * 2
+
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        canvas.setBitmap(bitmap)
+
+        // 1. Rounded background box
+        paint.style = Paint.Style.FILL
+        val bgAlpha = (attributes.backgroundColor.alpha * attributes.backgroundOpacity * 255).toInt().coerceIn(0, 255)
+        paint.color = Color.argb(
+            bgAlpha,
+            (attributes.backgroundColor.red * 255).toInt().coerceIn(0, 255),
+            (attributes.backgroundColor.green * 255).toInt().coerceIn(0, 255),
+            (attributes.backgroundColor.blue * 255).toInt().coerceIn(0, 255)
+        )
+        val rect = RectF(0f, 0f, width.toFloat(), height.toFloat())
+        canvas.drawRoundRect(rect, attributes.cornerRadius, attributes.cornerRadius, paint)
+
+        // 2. Border
+        if (attributes.borderWidth > 0f) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = attributes.borderWidth
+            paint.color = attributes.borderColor.toColorInt()
+            canvas.drawRoundRect(rect, attributes.cornerRadius, attributes.cornerRadius, paint)
+        }
+
+        // 3. Text
+        paint.style = Paint.Style.FILL
+        paint.color = attributes.textColor.toColorInt()
+
+        var y = ascentPx + padding.toFloat()
+        for (i in lines.indices) {
+            val line = lines[i]
+            val x = padding.toFloat() + ((maxLineWidth - lineWidths[i]) * 0.5f)
+            canvas.drawText(line, 0, line.length, x, y, paint)
+            y += lineHeight
+        }
         canvas.setBitmap(null)
         return bitmap
     }

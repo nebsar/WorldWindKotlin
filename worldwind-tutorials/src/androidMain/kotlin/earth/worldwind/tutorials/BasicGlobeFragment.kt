@@ -15,6 +15,7 @@ import earth.worldwind.gesture.SelectDragCallback
 import earth.worldwind.globe.elevation.coverage.BasicElevationCoverage
 import earth.worldwind.layer.BackgroundLayer
 import earth.worldwind.layer.CompassLayer
+import earth.worldwind.layer.RenderableLayer
 import earth.worldwind.layer.ViewControlsLayer
 import earth.worldwind.layer.WorldMapLayer
 import earth.worldwind.layer.atmosphere.AtmosphereLayer
@@ -24,6 +25,12 @@ import earth.worldwind.layer.shadow.ShadowLayer
 import earth.worldwind.layer.starfield.StarFieldLayer
 import earth.worldwind.formats.gpkg.GpkgContentManager
 import earth.worldwind.shape.Movable
+import earth.worldwind.shape.annotation.GlobeAnnotation
+import earth.worldwind.shape.annotation.AnnotationTextType
+import earth.worldwind.geom.Position
+import earth.worldwind.geom.Angle
+import earth.worldwind.geom.Offset
+import earth.worldwind.render.Color
 import earth.worldwind.util.Logger
 import kotlinx.coroutines.launch
 
@@ -66,6 +73,24 @@ open class BasicGlobeFragment: Fragment() {
             addLayer(CompassLayer())
             addLayer(WorldMapLayer().apply { corner = WorldMapLayer.Corner.TOP_LEFT })
             addLayer(ViewControlsLayer())
+            addLayer(RenderableLayer("Annotations").apply {
+                addRenderable(
+                    GlobeAnnotation(
+                        position = Position(Angle.fromDegrees(37.7749), Angle.fromDegrees(-122.4194), 0.0),
+                        text = "<b>San Francisco</b><br/>Population: ~874K"
+                    ).apply {
+                        attributes.textType = AnnotationTextType.HTML
+                        attributes.backgroundColor = Color(1f, 1f, 1f, 1f)
+                        attributes.backgroundOpacity = 1f
+                        attributes.borderColor = Color(1f, 0f, 0f, 1.0f)
+                        attributes.borderWidth = 10f
+                        attributes.cornerRadius = 20f
+                        attributes.textColor = Color(1f, 0f, 0f, 1f)
+                        attributes.drawLeader = true
+                        attributes.textOffset = Offset.center()
+                    }
+                )
+            })
         }
         wwd.engine.globe.elevationModel.addCoverage(elevation)
         // Allow picking and dragging any Movable renderable, mirroring the JVM / JS tutorial setup.
