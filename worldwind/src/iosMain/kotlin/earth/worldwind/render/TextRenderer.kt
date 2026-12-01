@@ -6,6 +6,7 @@ import earth.worldwind.geom.Vec2
 import earth.worldwind.render.image.ImageData
 import earth.worldwind.render.image.ImageTexture
 import earth.worldwind.shape.TextAttributes
+import earth.worldwind.shape.annotation.AnnotationAttributes
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -57,6 +58,9 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
         val data = drawText(text, attributes) ?: return null
         return ImageTexture(data)
     }
+
+    actual fun renderAnnotation(text: String?, attributes: AnnotationAttributes): Texture? =
+        renderText(text, attributes)
 
     /**
      * Render [text] into a fresh RGBA8 [ImageData]. Multi-line input is split on `\n` and

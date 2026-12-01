@@ -494,7 +494,7 @@ open class Ogc3dTilesLayer(
     private fun adjustMemorySSE(occupiedBytes: Long, hasUnloadedRequests: Boolean) {
         val floor = maxScreenSpaceError
         val ceil = floor * SSE_MAX_GROWTH_FACTOR
-        if (occupiedBytes > maxMemoryFootprintBytes) {
+        if (occupiedBytes > maxMemoryFootprintBytes && !hasUnloadedRequests) {
             memoryAdjustedSSE = min(memoryAdjustedSSE * SSE_STEP_RATIO, ceil)
             return
         }
@@ -1316,7 +1316,7 @@ open class Ogc3dTilesLayer(
          *  RR-cache capacity is 3/16 of system RAM ≈ 750 MB on a 4 GB phone). If 3D Tiles
          *  consumption climbs past the RR-cache budget the LRU evicts visible tiles every
          *  drainPendingMeshUploads call, causing per-frame fallback-tile flicker. */
-        const val DEFAULT_MAX_MEMORY_FOOTPRINT_BYTES: Long = 256L * 1024 * 1024
+        const val DEFAULT_MAX_MEMORY_FOOTPRINT_BYTES: Long = 1024L * 1024 * 1024
 
         /** SSE-pressure step ratio (small enough to converge over 10-30 frames). */
         private const val SSE_STEP_RATIO: Double = 1.02

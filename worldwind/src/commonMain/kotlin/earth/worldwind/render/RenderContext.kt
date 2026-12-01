@@ -19,6 +19,7 @@ import earth.worldwind.render.image.ImageOptions
 import earth.worldwind.render.image.ImageSource
 import earth.worldwind.render.program.AbstractShaderProgram
 import earth.worldwind.shape.TextAttributes
+import earth.worldwind.shape.annotation.AnnotationAttributes
 import earth.worldwind.util.NumericArray
 import earth.worldwind.util.Pool
 import earth.worldwind.util.SynchronizedPool
@@ -519,6 +520,16 @@ open class RenderContext {
         } else null
     }
 
+    private val scratchAnnotationCacheKey = AnnotationCacheKey()
+
+    fun getAnnotation(text: String?, attributes: AnnotationAttributes, render: Boolean = true) = renderResourceCache.run {
+        scratchAnnotationCacheKey.text = text
+        scratchAnnotationCacheKey.attributes = attributes
+        get(scratchAnnotationCacheKey) as Texture? ?: if (render) textRenderer.renderAnnotation(text, attributes)?.also {
+            put(AnnotationCacheKey(text, AnnotationAttributes(attributes)), it, it.byteCount)
+        } else null
+    }
+
     /** Queue a buffer upload when the cached [BufferObject]'s version trails [newVersion].
      *  [onUploaded] fires exactly once — async after the GL write, or sync here when no
      *  upload was queued. Pass nothing to skip; `noinline` is allocation-free at null. */
@@ -641,5 +652,10 @@ open class RenderContext {
     protected data class TextCacheKey(
         var text: String? = null,
         var attributes: TextAttributes? = null
+    )
+
+    protected data class AnnotationCacheKey(
+        var text: String? = null,
+        var attributes: AnnotationAttributes? = null
     )
 }

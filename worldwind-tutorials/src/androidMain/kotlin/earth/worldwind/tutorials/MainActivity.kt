@@ -379,6 +379,11 @@ class MainActivity: AppCompatActivity(), NavigationView.OnNavigationItemSelected
                 "file:///android_asset/ogc3d_tiles_archive_tutorial.html",
                 R.string.title_ogc3d_tiles_archive_3dtiles
             )
+            R.id.nav_slpk_activity -> loadTutorial(
+                SlpkArchiveFragment::class.java,
+                "file:///android_asset/slpk_tutorial.html",
+                R.string.title_slpk
+            )
             R.id.nav_point_cloud_activity -> loadTutorial(
                 PointCloudFragment::class.java,
                 "file:///android_asset/point_cloud_tutorial.html",

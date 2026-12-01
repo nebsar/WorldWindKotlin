@@ -3,6 +3,8 @@ package earth.worldwind.render
 import earth.worldwind.geom.Vec2
 import earth.worldwind.render.image.ImageTexture
 import earth.worldwind.shape.TextAttributes
+import earth.worldwind.shape.annotation.AnnotationAttributes
+import earth.worldwind.shape.annotation.processAnnotationText
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.RenderingHints
@@ -19,6 +21,12 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
      */
     actual fun renderText(text: String?, attributes: TextAttributes): Texture? =
         if (text?.isNotEmpty() == true) ImageTexture(drawText(text, attributes)) else null
+
+    actual fun renderAnnotation(text: String?, attributes: AnnotationAttributes): Texture? {
+        val processed = processAnnotationText(text, attributes.textType)
+        if (processed.isNullOrEmpty() && attributes.imageSource == null && attributes.backgroundTextureSource == null) return null
+        return ImageTexture(drawAnnotation(processed ?: "", attributes))
+    }
 
     private fun drawText(text: String, attributes: TextAttributes): BufferedImage {
         val density = rc.densityFactor.coerceAtLeast(1f)
@@ -76,6 +84,73 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
         )
         for (i in lines.indices) {
             g.drawString(lines[i], x0 + ((maxLineWidth - lineWidths[i]) * align).toFloat(), y)
+            y += lineHeight
+        }
+        g.dispose()
+
+        return image
+    }
+
+    private fun drawAnnotation(text: String, attributes: AnnotationAttributes): BufferedImage {
+        val density = rc.densityFactor.coerceAtLeast(1f)
+        val lines = text.split("\n")
+        val probe = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
+        val probeG = probe.createGraphics()
+        probeG.font = attributes.font.font
+        val fm = probeG.fontMetrics
+        val lineWidths = IntArray(lines.size) { fm.stringWidth(lines[it]) }
+        val maxLineWidth = lineWidths.maxOrNull() ?: 0
+        val lineHeight = max(1, fm.height)
+        val textHeight = lineHeight * lines.size
+        probeG.dispose()
+
+        val padding = 16
+        val logicalW = max(1, maxLineWidth + padding * 2)
+        val logicalH = max(1, textHeight + padding * 2)
+        val width = ceil(logicalW * density).toInt()
+        val height = ceil(logicalH * density).toInt()
+
+        val image = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+        val g = image.createGraphics()
+        g.scale(density.toDouble(), density.toDouble())
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+
+        // 1. Background box with rounded corners
+        val bgAlpha = (attributes.backgroundColor.alpha * attributes.backgroundOpacity).coerceIn(0f, 1f)
+        g.color = Color(
+            attributes.backgroundColor.red.coerceIn(0f, 1f),
+            attributes.backgroundColor.green.coerceIn(0f, 1f),
+            attributes.backgroundColor.blue.coerceIn(0f, 1f),
+            bgAlpha
+        )
+        val arc = (attributes.cornerRadius.toInt() * 2)
+        g.fillRoundRect(0, 0, logicalW, logicalH, arc, arc)
+
+        // 2. Border
+        if (attributes.borderWidth > 0f) {
+            g.stroke = BasicStroke(attributes.borderWidth)
+            g.color = Color(
+                attributes.borderColor.red.coerceIn(0f, 1f),
+                attributes.borderColor.green.coerceIn(0f, 1f),
+                attributes.borderColor.blue.coerceIn(0f, 1f),
+                attributes.borderColor.alpha.coerceIn(0f, 1f)
+            )
+            g.drawRoundRect(0, 0, logicalW - 1, logicalH - 1, arc, arc)
+        }
+
+        // 3. Text
+        g.font = attributes.font.font
+        g.color = Color(
+            attributes.textColor.red.coerceIn(0f, 1f),
+            attributes.textColor.green.coerceIn(0f, 1f),
+            attributes.textColor.blue.coerceIn(0f, 1f),
+            attributes.textColor.alpha.coerceIn(0f, 1f)
+        )
+        var y = (padding + g.fontMetrics.ascent).toFloat()
+        for (i in lines.indices) {
+            val x = padding.toFloat() + ((maxLineWidth - lineWidths[i]) * 0.5f)
+            g.drawString(lines[i], x, y)
             y += lineHeight
         }
         g.dispose()

@@ -211,6 +211,10 @@
             android:icon="@drawable/ic_tut_scatter"
             android:title="@string/title_ogc3d_tiles_archive_3dtiles"/>
         <item
+            android:id="@+id/nav_slpk_activity"
+            android:icon="@drawable/ic_tut_scatter"
+            android:title="@string/title_slpk"/>
+        <item
             android:id="@+id/nav_point_cloud_activity"
             android:icon="@drawable/ic_tut_scatter"
             android:title="@string/title_point_cloud"/>
