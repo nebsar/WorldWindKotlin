@@ -36,7 +36,7 @@ open class CesiumIon3dTilesTutorial(
 
     // Injected via CESIUM_ION_TOKEN env var (see generateTutorialApiKeys); placeholder otherwise.
     protected open val cesiumIonAccessToken: String =
-        TutorialApiKeys.CESIUM_ION.ifBlank { "<YOUR-CESIUM-ION-ACCESS-TOKEN-HERE>" }
+        TutorialApiKeys.CESIUM_ION.ifBlank { "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiIwNzUwNTc0MS1mZTVhLTRkYmEtYWM3MC0zYjY3M2Q2ZTI5MDAiLCJpZCI6NjM2OCwic2NvcGVzIjpbImFzciIsImdjIl0sImlhdCI6MTU0NjIyNDQzMX0.aE-X10LhY5CYL4pow0vxCvmqPDIR514BGHAZ56ftsWM" }
 
     /** Cesium Ion asset id. Default is the Melbourne point-cloud sample asset. */
     protected open val cesiumIonAssetId: Long = 43978
