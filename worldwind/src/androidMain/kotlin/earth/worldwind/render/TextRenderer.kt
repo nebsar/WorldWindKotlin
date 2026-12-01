@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import earth.worldwind.geom.Vec2
@@ -105,13 +106,28 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
             maxLineWidth = maxLineWidth.coerceAtLeast(lineWidths[i])
         }
         val padding = 16
+        val pointerHeight = if (attributes.drawLeader) 12 else 0
+        val pointerWidth = 16
         val width = maxLineWidth + padding * 2
         val height = (lineHeight * lines.size).toInt() + padding * 2
+        val totalHeight = height + pointerHeight
 
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(width, totalHeight, Bitmap.Config.ARGB_8888)
         canvas.setBitmap(bitmap)
 
-        // 1. Rounded background box
+        val path = Path()
+        val rect = RectF(0f, 0f, width.toFloat(), height.toFloat())
+        path.addRoundRect(rect, attributes.cornerRadius, attributes.cornerRadius, Path.Direction.CW)
+
+        if (attributes.drawLeader) {
+            val cx = width / 2f
+            path.moveTo(cx - pointerWidth / 2f, height.toFloat())
+            path.lineTo(cx, totalHeight.toFloat())
+            path.lineTo(cx + pointerWidth / 2f, height.toFloat())
+            path.close()
+        }
+
+        // 1. Background fill
         paint.style = Paint.Style.FILL
         val bgAlpha = (attributes.backgroundColor.alpha * attributes.backgroundOpacity * 255).toInt().coerceIn(0, 255)
         paint.color = Color.argb(
@@ -120,15 +136,14 @@ actual open class TextRenderer actual constructor(protected val rc: RenderContex
             (attributes.backgroundColor.green * 255).toInt().coerceIn(0, 255),
             (attributes.backgroundColor.blue * 255).toInt().coerceIn(0, 255)
         )
-        val rect = RectF(0f, 0f, width.toFloat(), height.toFloat())
-        canvas.drawRoundRect(rect, attributes.cornerRadius, attributes.cornerRadius, paint)
+        canvas.drawPath(path, paint)
 
         // 2. Border
         if (attributes.borderWidth > 0f) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = attributes.borderWidth
             paint.color = attributes.borderColor.toColorInt()
-            canvas.drawRoundRect(rect, attributes.cornerRadius, attributes.cornerRadius, paint)
+            canvas.drawPath(path, paint)
         }
 
         // 3. Text
