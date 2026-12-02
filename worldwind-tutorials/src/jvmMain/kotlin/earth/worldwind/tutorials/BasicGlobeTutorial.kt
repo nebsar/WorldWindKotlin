@@ -174,6 +174,9 @@ fun main() {
                 // Sightlines
                 "Real-time sightline" to SightlineTutorial(engine),
                 "Viewshed sightline" to ViewshedSightlineTutorial(engine),
+                "Sensor frames: 100 drones" to SensorFootprintTutorial(
+                    engine, droneCount = System.getenv("WORLDWIND_SENSOR_DRONES")?.toIntOrNull() ?: 100,
+                ),
                 // Surface & media overlays
                 "Surface image" to SurfaceImageTutorial(engine),
                 "NITF Imagery" to NitfImageryTutorial(engine),
@@ -387,7 +390,7 @@ fun main() {
                         // pickAsync resolves on the JOGL thread; await it via mainScope.
                         val p = wwd!!.viewportCoordinates(e.x, e.y)
                         mainScope.launch {
-                            picker.showPick(engine, wwd!!.pickAsync(p.x, p.y).await().topPickedObject?.cartesianPoint)
+                            picker.showPick(engine, wwd!!.pickAsync(p.x, p.y).await())
                             wwd?.requestRedraw()
                         }
                     }
