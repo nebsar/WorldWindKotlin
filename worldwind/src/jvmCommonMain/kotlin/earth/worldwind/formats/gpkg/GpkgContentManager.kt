@@ -70,7 +70,17 @@ class GpkgContentManager(
         // creating intermediate directories — so we do it here. Skipped when the GPKG is
         // opened read-only (in which case the parent must already exist; caller intent is
         // clearly "open an existing file").
-        if (!isReadOnly) File(pathName).parentFile?.mkdirs()
+        if (!isReadOnly) {
+            val parent = File(pathName).parentFile
+            if (parent != null && !parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) {
+                // mkdirs() fails silently (returns false) when the app lacks write access, e.g.
+                // shared storage without all-files access. Fail here with a readable message
+                // instead of NGA's misleading "path to '...' does not exist".
+                throw java.io.IOException(
+                    "Cannot create GeoPackage directory '$parent' — check storage permission"
+                )
+            }
+        }
     }
 
     internal val geoPackage = GeoPackage(pathName, isReadOnly)
@@ -247,8 +257,8 @@ class GpkgContentManager(
             logMessage(
                 WARN, "GpkgContentManager", "openOrCreateCoverageContent",
                 "Coverage '$contentKey' storage layout mismatch — gpkg stores '$storedType' but " +
-                    "caller requested '$expected'. Honoring the stored value; read it back via " +
-                    "ContentManager.findEntry(key)?.isFloat."
+                        "caller requested '$expected'. Honoring the stored value; read it back via " +
+                        "ContentManager.findEntry(key)?.isFloat."
             )
         }
         if (!geoPackage.isReadOnly && current.entries.size < tileMatrixSet.entries.size) {
@@ -321,7 +331,7 @@ class GpkgContentManager(
                 logMessage(
                     WARN, "GpkgContentManager", "registerWebService",
                     "Failed to persist web-service metadata for '$contentKey' " +
-                        "(${e::class.simpleName}: ${e.message}); layer wiring is still valid in-memory."
+                            "(${e::class.simpleName}: ${e.message}); layer wiring is still valid in-memory."
                 )
             }
         }
@@ -474,7 +484,7 @@ class GpkgContentManager(
             else -> error("Unknown data_type '$dataTypeName' for content '$tableName'")
         }
         val isFloat = dataType == CacheEntry.DataType.COVERAGE &&
-            geoPackage.getGriddedCoverage(this)?.dataType == FLOAT
+                geoPackage.getGriddedCoverage(this)?.dataType == FLOAT
         return CacheEntry(
             contentKey = tableName,
             dataType = dataType,
