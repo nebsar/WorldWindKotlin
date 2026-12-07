@@ -46,7 +46,17 @@ actual fun openOrCreateGeoPackage(pathName: String, isReadOnly: Boolean): GeoPac
             close()
         }
     }
-    return manager.openExternal(file, !isReadOnly).also { core ->
+    // WAL needs a shared-memory (-shm) file and mmap/locking support. Emulated shared storage
+    // (/sdcard) normally has it, but removable/FAT volumes may not, so fall back to the default
+    // rollback journal instead of failing the open.
+    val opened = try {
+        manager.openExternal(file, !isReadOnly)
+    } catch (e: Exception) {
+        if (!manager.isSqliteWriteAheadLogging) throw e
+        manager.isSqliteWriteAheadLogging = false
+        manager.openExternal(file, !isReadOnly)
+    }
+    return opened.also { core ->
         // The framework pins wal_autocheckpoint to 100 pages (~400 KB), so tile-cache write bursts
         // checkpoint (WAL+db fsync) every few tiles. Restore the SQLite default, matching JVM.
         // PRAGMA is non-SELECT, so the compiled statement runs on the primary (writing) connection.
@@ -133,7 +143,7 @@ private fun featurePropertyPlan(featureDao: FeatureDao): Pair<Boolean, List<Stri
     val hasWwProperties = runCatching { table.getColumnIndex(FEATURE_PROPERTIES_COLUMN) }.isSuccess
     val attrColumns = if (hasWwProperties) emptyList() else table.columnNames.filter {
         it != featureDao.geometryColumns.columnName && it != table.pkColumn?.name &&
-            it !in WW_FEATURE_PRIVATE_COLUMNS
+                it !in WW_FEATURE_PRIVATE_COLUMNS
     }
     return hasWwProperties to attrColumns
 }
