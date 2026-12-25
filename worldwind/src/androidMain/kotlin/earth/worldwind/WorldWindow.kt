@@ -60,6 +60,14 @@ open class WorldWindow @JvmOverloads constructor(
      * Helper class to process WorldWindow navigation event callbacks
      */
     open val navigatorEvents = NavigatorEventSupport(this)
+    /**
+     * Optional callbacks invoked after WorldWind frame rendering and during touch events.
+     * Useful for rendering post-process overlays (e.g., Dear ImGui) and handling overlay touch capture.
+     */
+    var postDrawCallback: ((width: Int, height: Int, density: Float) -> Unit)? = null
+    var postTouchCallback: ((event: MotionEvent) -> Boolean)? = null
+    var onSurfaceCreatedCallback: (() -> Unit)? = null
+
     protected val framePool = SynchronizedPool<Frame>()
     protected val frameQueue = ConcurrentLinkedQueue<Frame>()
     protected val pickQueue = ConcurrentLinkedQueue<Frame>()
@@ -280,6 +288,14 @@ open class WorldWindow @JvmOverloads constructor(
     override fun onSurfaceCreated(unused: GL10, config: EGLConfig) {
         // Specify the default WorldWind OpenGL state.
         engine.setupDrawContext()
+        try {
+            onSurfaceCreatedCallback?.invoke()
+        } catch (e: Exception) {
+            logMessage(
+                ERROR, "WorldWindow", "onSurfaceCreated",
+                "Exception while executing onSurfaceCreatedCallback in OpenGL thread", e
+            )
+        }
     }
 
     override fun onSurfaceChanged(unused: GL10, width: Int, height: Int) {
@@ -322,6 +338,19 @@ open class WorldWindow @JvmOverloads constructor(
             logMessage(
                 ERROR, "WorldWindow", "onDrawFrame",
                 "Exception while drawing frame in OpenGL thread", e
+            )
+        }
+
+        try {
+            val vpWidth = if (engine.viewport.width > 0) engine.viewport.width else width
+            val vpHeight = if (engine.viewport.height > 0) engine.viewport.height else height
+            if (vpWidth > 0 && vpHeight > 0 && postDrawCallback != null) {
+                postDrawCallback?.invoke(vpWidth, vpHeight, context.resources.displayMetrics.density)
+            }
+        } catch (e: Exception) {
+            logMessage(
+                ERROR, "WorldWindow", "onDrawFrame",
+                "Exception while executing postDrawCallback in OpenGL thread", e
             )
         }
 
@@ -375,6 +404,11 @@ open class WorldWindow @JvmOverloads constructor(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) controller.cancelFling()
+
+        if (postTouchCallback?.invoke(event) == true) {
+            requestRedraw()
+            return true
+        }
 
         // Give the superclass first opportunity to handle the event.
         if (super.onTouchEvent(event)) return true
