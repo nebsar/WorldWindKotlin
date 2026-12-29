@@ -43,6 +43,21 @@ class GltfScene internal constructor(
     var scale = 1.0
         set(value) { field = value; invalidate() }
 
+    /** True to keep the model [sizePixels] wide on screen at any distance; [scale] is then ignored. */
+    var isKeepConstantSize = true
+        set(value) { field = value; invalidate() }
+    /** On-screen diameter of the model's bounding sphere, in screen pixels. */
+    var sizePixels = 96.0
+        set(value) { field = value; invalidate() }
+    /**
+     * Degrees of yaw that turn the model's authored nose to the front. The default 180 suits models that
+     * face +Z, as the glTF spec says; use 0 for a nose along -Z, and 90 or -90 for one along X.
+     */
+    var modelYawOffset = 180.0
+        set(value) { field = value; invalidate() }
+    // Scale used for the current frame.
+    private var frameScale = 1.0
+
     /**
      * Cast/receive selector for cascaded sun shadows. Default [ShadowMode.ENABLED] = scene
      * both casts and receives. Common opt-out: [ShadowMode.RECEIVE_ONLY] for HUD-style or
@@ -89,8 +104,13 @@ class GltfScene internal constructor(
         // (typically 3x3 px), so a model's centerpoint usually falls outside even when its body
         // overlaps the pick.
         if (localBoundingRadius < 0) computeLocalBoundingRadius()
+        val distance = rc.cameraPoint.distanceTo(placePoint)
+        frameScale = if (isKeepConstantSize && localBoundingRadius > 0) {
+            sizePixels * rc.pixelSizeAtDistance(distance) / (2 * localBoundingRadius)
+        } else scale
         boundingSphere.center.copy(placePoint)
-        boundingSphere.radius = (localBoundingRadius * scale).coerceAtLeast(1.0)
+        // The 1 m floor only suits real-size models: a constant-size model can be smaller up close.
+        boundingSphere.radius = (localBoundingRadius * frameScale).coerceAtLeast(if (isKeepConstantSize) 0.001 else 1.0)
         // Keep off-camera casters alive for the shadow depth pass - their shadows still
         // reach visible ground; the color draw is skipped via [DrawableCollada.isOccluderOnly].
         val cameraVisible = boundingSphere.intersectsFrustum(rc.frustum)
@@ -259,7 +279,9 @@ class GltfScene internal constructor(
         // into the Z-up local frame.
 //        transformationMatrix.multiplyByRotation(0.0, 0.0, 1.0, modelYawOffset.degrees)
 //        transformationMatrix.multiplyByRotation(1.0, 0.0, 0.0, 90.0.degrees)
-        transformationMatrix.multiplyByScale(scale, scale, scale)
+        // Per-model nose correction, about the model's own up axis (Y).
+        transformationMatrix.multiplyByRotation(0.0, 1.0, 0.0, modelYawOffset.degrees)
+        transformationMatrix.multiplyByScale(frameScale, frameScale, frameScale)
 
         val rx = atan2(transformationMatrix.m[6], transformationMatrix.m[10]).radians
         val cosY = sqrt(transformationMatrix.m[6] * transformationMatrix.m[6] + transformationMatrix.m[10] * transformationMatrix.m[10])
