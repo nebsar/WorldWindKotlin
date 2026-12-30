@@ -53,7 +53,7 @@ class GltfScene internal constructor(
      * Degrees of yaw that turn the model's authored nose to the front. The default 180 suits models that
      * face +Z, as the glTF spec says; use 0 for a nose along -Z, and 90 or -90 for one along X.
      */
-    var modelYawOffset = 180.0
+    var modelYawOffset = 0.0
         set(value) { field = value; invalidate() }
     // Scale used for the current frame.
     private var frameScale = 1.0
